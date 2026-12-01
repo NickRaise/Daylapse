@@ -4,6 +4,7 @@ import { MediaRepository } from "@/repositories/media.repository";
 import { MontageRepository } from "@/repositories/montage.repository";
 import { toFileUri, toFsPath } from "@/utils/fileUri";
 import { deleteOwnedFile, deleteScratch } from "@/service/storageCleanup";
+import { getThumbnail } from "@/service/thumbnails";
 import { EXPORT_VIDEO_BITRATE, VIDEO_RESOLUTION } from "@/constants/media";
 import useSettingsStore from "@/store/settings.store";
 
@@ -143,6 +144,7 @@ export async function compileMontage(
       outputUri: finalFile.uri,
       duration: durationSeconds,
     });
+    getThumbnail(finalFile.uri, true);
 
     return { outputUri: finalFile.uri, duration: durationSeconds };
   } finally {

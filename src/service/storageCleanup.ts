@@ -2,6 +2,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import { db } from "@/db";
 import { media, montages } from "@/db/schema";
 import { toFileUri, toFsPath } from "@/utils/fileUri";
+import { deleteThumbnail, thumbDir, thumbNameFor } from "@/service/thumbnails";
 
 const MEDIA_EXT = /\.(mp4|mov|m4v|3gp|jpe?g|png|webp|heic|gif)$/i;
 // react-native-video-trim writes its trim output into the documents root, not the cache.
@@ -36,9 +37,11 @@ export function deleteScratch(...uris: (string | null | undefined)[]) {
   }
 }
 
-// For files the app owns outright (saved media, montages) once their database row is gone.
+// For files the app owns outright (saved media, montages) once their database row is gone; their preview goes too.
 export function deleteOwnedFile(uri: string | null | undefined) {
-  if (uri) removeFile(new File(toFileUri(uri)));
+  if (!uri) return;
+  removeFile(new File(toFileUri(uri)));
+  deleteThumbnail(uri);
 }
 
 function walk(dir: Directory, visit: (file: File) => void) {
@@ -80,6 +83,14 @@ export async function sweepStorage(): Promise<void> {
       if (!dir.exists) continue;
       for (const item of dir.list()) {
         if (!(item instanceof File) || keep.has(fsPath(item.uri))) continue;
+        if ((item.lastModified ?? Date.now()) < cutoff) removeFile(item);
+      }
+    }
+
+    const keptThumbs = new Set([...keep].map(thumbNameFor));
+    if (thumbDir.exists) {
+      for (const item of thumbDir.list()) {
+        if (!(item instanceof File) || keptThumbs.has(item.name)) continue;
         if ((item.lastModified ?? Date.now()) < cutoff) removeFile(item);
       }
     }

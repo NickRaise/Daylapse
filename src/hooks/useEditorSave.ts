@@ -10,6 +10,8 @@ import useEditorStore from "@/store/editor.store";
 import useEntryStore from "@/store/entry.store";
 import useSettingsStore from "@/store/settings.store";
 import { deleteScratch } from "@/service/storageCleanup";
+import { syncReminder } from "@/service/reminder.service";
+import { getThumbnail } from "@/service/thumbnails";
 import { toFileUri, toFsPath } from "@/utils/fileUri";
 import { isExportFrameNoop, isZoomed, planExport, type ExportFrame, type Zoom } from "@/utils/frameMapping";
 import { EXPORT_VIDEO_BITRATE } from "@/constants/media";
@@ -171,6 +173,9 @@ export function useEditorSave({
       });
 
       setPendingMedia(null);
+      syncReminder();
+      // Made now so the calendar already has this preview the next time it's opened.
+      getThumbnail(localUri, isVideo);
     } catch (err) {
       console.error("[editor] save failed:", err);
       setIsSaving(false);

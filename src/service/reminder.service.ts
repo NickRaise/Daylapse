@@ -76,6 +76,7 @@ export async function syncReminder(): Promise<void> {
     MediaRepository.getFirstMediaByDateRange(historyStart, todayKey),
   ]);
   const stats = computeStreakStats(rows ?? [], todayKey, new Set(Object.keys(thumbnails)));
+  if (thumbnails[todayKey]) await dismissShownReminders();
   const lastKept = stats.keptDates.length > 0 ? stats.keptDates[stats.keptDates.length - 1] : null;
   const first = nextOccurrence(reminderHour, reminderMinute);
 
@@ -99,6 +100,16 @@ export async function syncReminder(): Promise<void> {
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: fireDate },
     });
   }
+}
+
+// Once today has a photo or video, a reminder still sitting in the notification tray is out of date.
+async function dismissShownReminders(): Promise<void> {
+  const shown = await Notifications.getPresentedNotificationsAsync().catch(() => []);
+  await Promise.all(
+    shown
+      .filter((n) => REMINDER_IDS.includes(n.request.identifier))
+      .map((n) => Notifications.dismissNotificationAsync(n.request.identifier).catch(() => {})),
+  );
 }
 
 export async function cancelReminder(): Promise<void> {

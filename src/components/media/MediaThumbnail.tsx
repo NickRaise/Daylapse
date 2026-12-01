@@ -1,26 +1,14 @@
 import { memo, useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
-import * as VideoThumbnails from "expo-video-thumbnails";
 import FontAwesomeFreeSolid from "@react-native-vector-icons/fontawesome-free-solid";
 import { makeStyles, radius, useColors } from "@/theme";
+import { getCachedThumbnail, getThumbnail } from "@/service/thumbnails";
 
 export type MediaKind = "image" | "video";
 
-const posterCache = new Map<string, Promise<string | null>>();
-
 export function getVideoPoster(uri: string): Promise<string | null> {
-  let cached = posterCache.get(uri);
-  if (!cached) {
-    cached = VideoThumbnails.getThumbnailAsync(uri, { time: 500 })
-      .then((r) => r.uri)
-      .catch((error) => {
-        console.error("[MediaThumbnail] poster generation failed:", uri, error);
-        return null;
-      });
-    posterCache.set(uri, cached);
-  }
-  return cached;
+  return getThumbnail(uri, true);
 }
 
 type Props = {
@@ -28,28 +16,30 @@ type Props = {
   type: MediaKind;
 };
 
-// Renders a photo directly, or a lazily-generated (and cached) poster frame for a video.
+// Shows a small cached preview; until one exists, a photo shows its original and a video a placeholder.
 export const MediaThumbnail = memo(function MediaThumbnail({ uri, type }: Props) {
   const s = useStyles();
   const colors = useColors();
-  const [posterUri, setPosterUri] = useState<string | null>(type === "image" ? uri : null);
+  const fallback = type === "image" ? uri : null;
+  const [shownUri, setShownUri] = useState<string | null>(() => getCachedThumbnail(uri) ?? fallback);
 
   useEffect(() => {
-    if (type === "image") {
-      setPosterUri(uri);
+    const cached = getCachedThumbnail(uri);
+    if (cached) {
+      setShownUri(cached);
       return;
     }
     let cancelled = false;
-    setPosterUri(null);
-    getVideoPoster(uri).then((p) => {
-      if (!cancelled) setPosterUri(p);
+    setShownUri(fallback);
+    getThumbnail(uri, type === "video").then((thumb) => {
+      if (!cancelled && thumb) setShownUri(thumb);
     });
     return () => {
       cancelled = true;
     };
   }, [uri, type]);
 
-  if (!posterUri) {
+  if (!shownUri) {
     return (
       <View style={[StyleSheet.absoluteFill, s.placeholder]}>
         <FontAwesomeFreeSolid name="photo-film" size={16} color={colors.textMuted} />
@@ -59,10 +49,11 @@ export const MediaThumbnail = memo(function MediaThumbnail({ uri, type }: Props)
 
   return (
     <Image
-      source={{ uri: posterUri }}
+      source={{ uri: shownUri }}
       style={s.image}
       contentFit="cover"
-      onError={() => setPosterUri(null)}
+      transition={120}
+      onError={() => setShownUri(null)}
     />
   );
 });
